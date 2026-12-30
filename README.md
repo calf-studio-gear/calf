@@ -29,6 +29,9 @@ http://calf-studio-gear.org
 
 This project is licensed under LGPL-2.1-only.
 It uses GTK and FluidSynth (LGPL-2.1-or-later).
+On Linux, the LV2 user interface uses JUCE 9 (AGPL-3.0-only or a commercial license).
+A binary of `calfjuceui.so` is therefore covered by AGPL-3.0, unless you have a
+JUCE license. Use `-DWANT_JUCE_GUI=OFF` to build the GTK+ 2 user interface instead.
 It also uses Expat (MIT) and LV2 (ISC).
 For details, see `licenses/README_LICENSES.txt` in CALF's source tree.
 

@@ -1,0 +1,5 @@
+/* Libraries included in JUCE must not be visible to the host */
+{
+    global: lv2ui_descriptor;
+    local: *;
+};

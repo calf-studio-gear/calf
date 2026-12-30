@@ -61,7 +61,9 @@ if(USE_GUI)
 endif()
 
 
-if(USE_LV2 AND USE_GUI)
+if(USE_JUCE_GUI)
+    add_subdirectory(juce)
+elseif(USE_LV2_GUI)
     add_library(${PROJECT_NAME}lv2gui gui.cpp gui_config.cpp gui_controls.cpp ctl_curve.cpp ctl_keyboard.cpp ctl_knob.cpp ctl_led.cpp ctl_tube.cpp ctl_vumeter.cpp ctl_frame.cpp ctl_fader.cpp ctl_buttons.cpp ctl_notebook.cpp ctl_meterscale.cpp ctl_combobox.cpp ctl_tuner.cpp ctl_phasegraph.cpp ctl_pattern.cpp metadata.cpp giface.cpp plugin_gui_window.cpp preset.cpp preset_gui.cpp lv2gui.cpp osctl.cpp utils.cpp ctl_linegraph.cpp drawingutils.cpp)
     target_include_directories(${PROJECT_NAME}lv2gui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     check_linker_flag(CXX -Wl,-z,nodelete LINKER_SUPPORTS_NODELETE)
@@ -117,7 +119,7 @@ endif()
 install(TARGETS ${PROJECT_NAME}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/${PROJECT_NAME}
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}/${PROJECT_NAME})
-if(USE_LV2 AND USE_GUI)
+if(USE_LV2_GUI)
     install(TARGETS ${PROJECT_NAME}lv2gui DESTINATION ${CMAKE_INSTALL_LIBDIR}/${PROJECT_NAME})
 endif()
 
@@ -154,7 +156,9 @@ if(USE_LV2)
             endif()")
     endfunction()
     calf_link_into_bundle(${PROJECT_NAME})
-    if(USE_GUI)
+    if(USE_JUCE_GUI)
+        calf_link_into_bundle(${PROJECT_NAME}juceui)
+    elseif(USE_LV2_GUI)
         calf_link_into_bundle(${PROJECT_NAME}lv2gui)
     endif()
 

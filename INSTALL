@@ -26,6 +26,25 @@ cmake -DCMAKE_INSTALL_PREFIX=$PWD/../install ..
 cmake -DCMAKE_BUILD_TYPE=Debug ..
 ```
 
+#### LV2 user interface
+
+On Linux, the user interface of LV2 plugins is based on JUCE. It needs CMake 3.22,
+a C++17 compiler and development packages of fontconfig, freetype and X11 (libX11,
+libXcursor, libXext, libXinerama, libXrandr, libXrender). GTK+ 2 is only needed
+for `calfjackhost`, so it isn't used at all with `-DWANT_GUI=OFF`.
+
+JUCE sources are downloaded by `cmake`. To use a local copy (JUCE 9.0.7):
+
+```sh
+cmake -DJUCE_SOURCE_DIR=/path/to/JUCE ..
+```
+
+To build the old GTK+ 2 user interface instead:
+
+```sh
+cmake -DWANT_JUCE_GUI=OFF ..
+```
+
 ### Windows
 
 ```

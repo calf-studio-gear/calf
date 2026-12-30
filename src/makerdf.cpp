@@ -261,9 +261,9 @@ void make_ttl(string path_prefix, const string *data_dir)
     string gui_header;
     
 #if USE_LV2_GUI
-    string gtkgui_uri     = "<" + plugin_uri_prefix + "gui/gtk2-gui>";
-    string gtkgui_uri_req = "<" + plugin_uri_prefix + "gui/gtk2-gui-req>";
-    gui_header = gtkgui_uri + "\n"
+    string lv2gui_uri     = "<" + plugin_uri_prefix + "gui/gtk2-gui>";
+    string lv2gui_uri_req = "<" + plugin_uri_prefix + "gui/gtk2-gui-req>";
+    gui_header = lv2gui_uri + "\n"
         "    a uiext:GtkUI ;\n"
         "    lv2:extensionData uiext:idleInterface ,\n"
         "        uiext:showInterface ;\n"
@@ -272,7 +272,7 @@ void make_ttl(string path_prefix, const string *data_dir)
         //"    lv2:optionalFeature <" LV2_OPTIONS_URI "> ;\n"
         //"    lv2:optionalFeature <" LV2_ATOM_URI "> ;\n"
         "    uiext:binary <calflv2gui.so> .\n"
-        "\n" + gtkgui_uri_req + "\n"
+        "\n" + lv2gui_uri_req + "\n"
         "    a uiext:GtkUI ;\n"
         "    lv2:extensionData uiext:idleInterface ,\n"
         "        uiext:showInterface ;\n"
@@ -282,6 +282,21 @@ void make_ttl(string path_prefix, const string *data_dir)
         //"    lv2:optionalFeature <" LV2_OPTIONS_URI "> ;\n"
         //"    lv2:optionalFeature <" LV2_ATOM_URI "> ;\n"
         "    uiext:binary <calflv2gui.so> .\n"
+    ;
+#elif USE_JUCE_GUI
+    string lv2gui_uri     = "<" + plugin_uri_prefix + "gui/juce-gui>";
+    string lv2gui_uri_req = "<" + plugin_uri_prefix + "gui/juce-gui-req>";
+    string gui_common =
+        "    a uiext:X11UI ;\n"
+        "    lv2:extensionData uiext:idleInterface , uiext:resize ;\n"
+        "    lv2:requiredFeature uiext:idleInterface , uiext:parent ;\n"
+        "    lv2:optionalFeature uiext:resize , <" LV2_URID_MAP_URI "> ;\n"
+        "    uiext:binary <calfjuceui.so> ;\n"
+    ;
+    gui_header = lv2gui_uri + "\n" + gui_common +
+        "    lv2:optionalFeature <http://lv2plug.in/ns/ext/instance-access> , <http://lv2plug.in/ns/ext/data-access> .\n"
+        "\n" + lv2gui_uri_req + "\n" + gui_common +
+        "    lv2:requiredFeature <http://lv2plug.in/ns/ext/instance-access> , <http://lv2plug.in/ns/ext/data-access> .\n"
     ;
 #endif
     
@@ -299,8 +314,8 @@ void make_ttl(string path_prefix, const string *data_dir)
         ttl = "@prefix : <" + unquoted_uri + "#> .\n";
         ttl += header + gui_header + "\n";
 
-#if USE_LV2_GUI
-        string gui_uri = (pi->requires_instance_access()) ? gtkgui_uri_req : gtkgui_uri;
+#if USE_LV2_GUI || USE_JUCE_GUI
+        string gui_uri = (pi->requires_instance_access()) ? lv2gui_uri_req : lv2gui_uri;
 
         for (int j = 0; j < pi->get_param_count(); j++)
         {
@@ -345,7 +360,7 @@ void make_ttl(string path_prefix, const string *data_dir)
         ttl += "    doap:developer <http://calf.sourceforge.net/team> ;\n";
         ttl += "    doap:maintainer <http://calf.sourceforge.net/team> ;\n";
 
-#if USE_LV2_GUI
+#if USE_LV2_GUI || USE_JUCE_GUI
         ttl += "    uiext:ui " + gui_uri + " ;\n";
 #endif
         
