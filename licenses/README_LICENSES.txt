@@ -25,6 +25,12 @@ Third-party components included or linked:
    Source: https://lv2plug.in/
    Notes: Permissive license; no copyleft obligations.
 
+5) JUCE (only the LV2 user interface on Linux, calfjuceui.so)
+   License: AGPL-3.0-only or commercial
+   Source: https://github.com/juce-framework/JUCE
+   Notes: Statically linked into calfjuceui.so. Not used when Calf is
+          configured with WANT_JUCE_GUI=OFF.
+
 License files included:
 - GPL-2.1.txt
 - LGPL-2.1.txt

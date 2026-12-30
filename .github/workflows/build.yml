@@ -12,7 +12,7 @@ jobs:
       - name: Update
         run: sudo apt-get --yes update
       - name: Install dependencies
-        run: sudo apt-get --yes install fluidsynth libfluidsynth-dev sordi gtk+2.0 libgtk2.0-dev libcairo2 lv2-dev
+        run: sudo apt-get --yes install fluidsynth libfluidsynth-dev sordi gtk+2.0 libgtk2.0-dev libcairo2 lv2-dev libfontconfig-dev libfreetype-dev libx11-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev
       - name: Check out
         uses: actions/checkout@v4
         with:
@@ -39,7 +39,7 @@ jobs:
       - name: Update
         run: sudo apt-get --yes update
       - name: Install dependencies
-        run: sudo apt-get --yes install fluidsynth libfluidsynth-dev sordi gtk+2.0 libgtk2.0-dev libcairo2 lv2-dev
+        run: sudo apt-get --yes install fluidsynth libfluidsynth-dev sordi gtk+2.0 libgtk2.0-dev libcairo2 lv2-dev libfontconfig-dev libfreetype-dev libx11-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev
       - name: Check out
         uses: actions/checkout@v4
         with:

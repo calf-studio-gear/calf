@@ -92,6 +92,8 @@ struct lv2_instance: public plugin_ctl_iface, public progress_report_iface
     /* Loosely based on David Robillard's lv2_atom_sequence_append_event */
     inline void* add_event_to_seq(uint64_t time_frames, uint32_t type, uint32_t data_size)
     {
+        if (!event_out_data)
+            return NULL;
         uint32_t remaining = event_out_capacity - event_out_data->atom.size;
         uint32_t hdr_size = sizeof(LV2_Atom_Event);
         if (remaining < sizeof(LV2_Atom_Event) + data_size)

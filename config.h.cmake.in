@@ -7,6 +7,7 @@
 
 #cmakedefine USE_LV2 1
 #cmakedefine USE_LV2_GUI 1
+#cmakedefine USE_JUCE_GUI 1
 #cmakedefine USE_JACK 1
 #cmakedefine OLD_JACK 1
 #cmakedefine JACK_HAS_RENAME 1
