@@ -307,7 +307,7 @@ void make_ttl(string path_prefix, const string *data_dir)
             const parameter_properties &props = *pi->get_param_props(j);
             if (props.flags & PF_PROP_OUTPUT)
             {
-                string portnot = " uiext:portNotification [\n    uiext:plugin " + uri + " ;\n    uiext:portIndex " + i2s(j) + "\n] .\n\n";
+                string portnot = " uiext:portNotification [\n    uiext:plugin " + uri + " ;\n    uiext:portIndex " + i2s(j + pi->get_param_port_offset()) + "\n] .\n\n";
                 ttl += gui_uri + portnot;
             }
         }

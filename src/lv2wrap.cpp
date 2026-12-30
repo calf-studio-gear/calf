@@ -114,7 +114,9 @@ void lv2_instance::output_event_string(const char *str, int len)
 {
     if (len == -1)
         len = strlen(str);
-    memcpy(add_event_to_seq(0, string_type, len + 1), str, len + 1);
+    void *event = add_event_to_seq(0, string_type, len + 1);
+    if (event)
+        memcpy(event, str, len + 1);
 }
 
 void lv2_instance::output_event_property(const char *key, const char *value)
@@ -130,6 +132,8 @@ void lv2_instance::output_event_property(const char *key, const char *value)
     }
     uint32_t len = strlen(value);
     LV2_Atom_Property_Body *p = (LV2_Atom_Property_Body *)add_event_to_seq(0, property_type, sizeof(LV2_Atom_Property_Body) + len + 1);
+    if (!p)
+        return;
     p->key = keyv;
     p->context = 0;
     p->value.type = string_type;
