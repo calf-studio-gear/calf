@@ -290,7 +290,7 @@ void make_ttl(string path_prefix, const string *data_dir)
         "    a uiext:X11UI ;\n"
         "    lv2:extensionData uiext:idleInterface , uiext:resize ;\n"
         "    lv2:requiredFeature uiext:idleInterface , uiext:parent ;\n"
-        "    lv2:optionalFeature uiext:resize , <" LV2_URID_MAP_URI "> ;\n"
+        "    lv2:optionalFeature uiext:resize , <" LV2_URID_MAP_URI "> , <" LV2_OPTIONS_URI "#options> ;\n"
         "    uiext:binary <calfjuceui.so> ;\n"
     ;
     gui_header = lv2gui_uri + "\n" + gui_common +

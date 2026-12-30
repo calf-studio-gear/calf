@@ -51,7 +51,7 @@ struct Display: public Widget
     float screen_scale() const
     {
         const ComponentPeer *peer = getPeer();
-        return peer ? (float)peer->getPlatformScaleFactor() : 1.f;
+        return getApproximateScaleFactorForComponent(this) * (peer ? (float)peer->getPlatformScaleFactor() : 1.f);
     }
     static Rectangle<int> square(Rectangle<int> area)
     {

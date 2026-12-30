@@ -83,14 +83,19 @@ Font sans_font(float pixels, bool bold)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
+static File config_file()
+{
+    const File file(File::getSpecialLocation(File::userHomeDirectory).getChildFile(".calfrc"));
+    const char *xdg = getenv("XDG_CONFIG_HOME");
+    if (!file.existsAsFile() && xdg && File::isAbsolutePath(String::fromUTF8(xdg)))
+        return File(String::fromUTF8(xdg)).getChildFile("calf/calfrc");
+    return file;
+}
+
 Config Config::load()
 {
     Config cfg;
-    File file(File::getSpecialLocation(File::userHomeDirectory).getChildFile(".calfrc"));
-    const char *xdg = getenv("XDG_CONFIG_HOME");
-    if (!file.existsAsFile() && xdg && File::isAbsolutePath(String::fromUTF8(xdg)))
-        file = File(String::fromUTF8(xdg)).getChildFile("calf/calfrc");
-
+    const File file = config_file();
     StringArray lines;
     if (file.existsAsFile())
         file.readLines(lines);
@@ -108,8 +113,44 @@ Config Config::load()
             cfg.style = value.toStdString();
         if (key == "show-rack-ears")
             cfg.rack_ears = value == "true" || value.getIntValue() != 0;
+        if (key == "scale" && value.getIntValue() > 0)
+            cfg.scale = jlimit(50, 400, value.getIntValue());
     }
     return cfg;
+}
+
+void Config::save_scale(int percent)
+{
+    const File file = config_file();
+    StringArray lines;
+    if (file.existsAsFile())
+        file.readLines(lines);
+    while (lines.size() && lines[lines.size() - 1].trim().isEmpty())
+        lines.remove(lines.size() - 1);
+
+    int section = -1;
+    for (int i = 0; i < lines.size(); i++)
+    {
+        const String line = lines[i].trim();
+        if (line.startsWithChar('['))
+        {
+            if (section != -1)
+                break;
+            if (line == "[gui]")
+                section = i;
+        }
+        else if (section != -1 && line.upToFirstOccurrenceOf("=", false, false).trim() == "scale")
+            lines.remove(i--);
+    }
+    if (section == -1)
+    {
+        section = lines.size();
+        lines.add("[gui]");
+    }
+    lines.insert(section + 1, "scale=" + String(percent));
+    file.getParentDirectory().createDirectory();
+    if (!file.replaceWithText(lines.joinIntoString("\n") + "\n", false, false, "\n"))
+        fprintf(stderr, "Calf: can't write to %s\n", file.getFullPathName().toRawUTF8());
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////

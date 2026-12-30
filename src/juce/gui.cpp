@@ -95,6 +95,7 @@ struct ThemeLookAndFeel: public LookAndFeel_V4
         setDefaultSansSerifTypeface(menu_font.getTypefacePtr());
         setColour(PopupMenu::backgroundColourId, menu.colour("bg"));
         setColour(PopupMenu::textColourId, menu.colour("fg"));
+        setColour(PopupMenu::headerTextColourId, menu.colour("fg"));
         setColour(PopupMenu::highlightedBackgroundColourId, menu.colour("bg", SELECTED));
         setColour(PopupMenu::highlightedTextColourId, menu.colour("fg", SELECTED));
         setColour(TextEditor::backgroundColourId, entry.colour("base"));
@@ -123,6 +124,7 @@ Gui::Gui(plugin_ctl_iface *_plugin, const std::set<std::string> &_conditions)
 , look_and_feel(new ThemeLookAndFeel(look))
 , plugin(_plugin)
 , conditions(_conditions)
+, chosen_scale(config.scale)
 {
     setLookAndFeel(look_and_feel.get());
     setOpaque(true);
@@ -149,6 +151,7 @@ bool Gui::create(const char *text)
     if (!top)
         return false;
     addAndMakeVisible(*top);
+    top->addMouseListener(this, true);
     last_status_serial = plugin->send_status_updates(this, 0);
     Size size = minimum_size();
     setSize(size.w, size.h);
@@ -330,6 +333,44 @@ void Gui::show_entry(int param, Point<int> position)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
+void Gui::mouseDown(const MouseEvent &e)
+{
+    if (!e.mods.isRightButtonDown() || e.mods.isLeftButtonDown())
+        return;
+    // text entries have a menu of their own
+    for (Component *c = e.eventComponent; c; c = c->getParentComponent())
+        if (dynamic_cast<TextEditor *>(c))
+            return;
+    show_scale_menu();
+}
+
+void Gui::show_scale_menu()
+{
+    PopupMenu menu;
+    menu.addSectionHeader("Interface size");
+    menu.addItem(1, "Same as host (" + String(host_scale) + "%)", true, chosen_scale == 0);
+    menu.addSeparator();
+    for (int percent : { 75, 100, 125, 150, 175, 200 })
+        menu.addItem(percent, String(percent) + "%", true, chosen_scale == percent);
+    menu.setLookAndFeel(&getLookAndFeel());
+    menu.showMenuAsync(PopupMenu::Options().withTargetComponent(this).withMousePosition().withDeletionCheck(*this),
+        [self = SafePointer<Gui>(this)](int result) {
+            if (self && result > 0 && self->on_scale_choice)
+                self->on_scale_choice(result == 1 ? 0 : result);
+        });
+}
+
+void Gui::scale_changed()
+{
+    entry.reset();
+    for (Widget *w : widgets)
+    {
+        w->resized();
+        w->set();
+    }
+    repaint();
+}
+
 static const int margin_x = 15, margin_y = 5;
 
 int Gui::ear_width() const
@@ -352,6 +393,7 @@ Size Gui::minimum_size()
 
 void Gui::resized()
 {
+    background = Image();
     if (!top)
         return;
     top->measure();
@@ -369,6 +411,19 @@ static void draw_tiled(Graphics &g, const Theme &theme, const char *style, Recta
 }
 
 void Gui::paint(Graphics &g)
+{
+    // Always prepared in the original size, because enlarged tiles would have visible edges
+    if (background.isNull())
+    {
+        background = Image(Image::RGB, jmax(1, getWidth()), jmax(1, getHeight()), true, SoftwareImageType());
+        Graphics bg(background);
+        draw_background(bg);
+    }
+    g.setOpacity(1.f);
+    g.drawImageAt(background, 0, 0);
+}
+
+void Gui::draw_background(Graphics &g) const
 {
     Rectangle<int> area = getLocalBounds();
     if (const int ear = ear_width())

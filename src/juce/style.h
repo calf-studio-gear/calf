@@ -50,7 +50,11 @@ struct Config
 {
     std::string style = "Calf_Default";
     bool rack_ears = true;
+    /// Size of the GUI in percent, or 0 to let the host decide
+    int scale = 0;
     static Config load();
+    /// Store only the scale, leaving everything else in the file intact
+    static void save_scale(int percent);
 };
 
 /// A directory with gtk.rc and a set of PNG files

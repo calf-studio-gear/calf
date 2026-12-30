@@ -92,15 +92,23 @@ class Gui: public juce::Component,
     std::vector<int> read_serials;
     int last_status_serial = 0;
     bool layout_pending = false;
+    juce::Image background;
 
     std::unique_ptr<Widget> build(const juce::XmlElement &xml);
     void build_children(const juce::XmlElement &xml, Widget &parent);
     int ear_width() const;
+    void draw_background(juce::Graphics &g) const;
 public:
     calf_plugins::plugin_ctl_iface *const plugin;
     std::set<std::string> conditions;
     /// Called when the GUI needs a different window size
     std::function<void()> on_size_change;
+    /// Called when a new scale (in percent, 0 = set by the host) is chosen from the menu
+    std::function<void(int)> on_scale_choice;
+    /// Scale from the configuration file or from the menu
+    int chosen_scale = 0;
+    /// Scale requested by the host, in percent
+    int host_scale = 100;
 
     Gui(calf_plugins::plugin_ctl_iface *_plugin, const std::set<std::string> &_conditions);
     ~Gui() override;
@@ -123,12 +131,17 @@ public:
     void on_idle();
     void queue_layout() { layout_pending = true; }
     void show_entry(int param, juce::Point<int> position);
+    void show_scale_menu();
+    /// Drop all the images prepared for the previous scale
+    void scale_changed();
 
     void send_configure(const char *key, const char *value) override;
     void send_status(const char *key, const char *value) override;
 
     void paint(juce::Graphics &g) override;
     void resized() override;
+    /// Receives clicks on the widgets, too
+    void mouseDown(const juce::MouseEvent &e) override;
 };
 
 /// Create a widget of a type corresponding to the XML element, or return null

@@ -25,6 +25,7 @@
 #include <calf/lv2_options.h>
 #include <calf/lv2_ui.h>
 #include <calf/lv2_urid.h>
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -43,7 +44,31 @@ struct LV2_Calf_Descriptor {
     plugin_ctl_iface *(*get_pci)(LV2_Handle Instance);
 };
 
+#ifndef LV2_UI__scaleFactor
+#define LV2_UI__scaleFactor LV2_UI_PREFIX "scaleFactor"
+#endif
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/// Window that shows the GUI enlarged or reduced
+struct ScaledWindow: public juce::Component
+{
+    Gui &gui;
+    float scale = 1.f;
+    ScaledWindow(Gui &_gui)
+    : gui(_gui)
+    {
+        setOpaque(true);
+        addAndMakeVisible(gui);
+    }
+    /// Make the window fit a GUI of a given size
+    void fit(int width, int height) { setSize((int)std::ceil(width * scale - 0.01f), (int)std::ceil(height * scale - 0.01f)); }
+    void resized() override
+    {
+        gui.setTransform(juce::AffineTransform::scale(scale));
+        gui.setBounds(0, 0, (int)std::ceil(getWidth() / scale - 0.01f), (int)std::ceil(getHeight() / scale - 0.01f));
+    }
+};
 
 /// Represents the plugin in the GUI, using functions of the LV2 host. If the plugin runs in the same process,
 /// graphs and lists are obtained directly from the plugin instance.
@@ -70,16 +95,23 @@ struct lv2_juce_ui: public plugin_ctl_iface
     int receiving = -1;
 
     std::unique_ptr<Gui> gui;
+    std::unique_ptr<ScaledWindow> window;
+    /// All the open GUIs, as the scale is common to them
+    static std::vector<lv2_juce_ui *> instances;
+    float host_scale = 0.f;
     uint32_t last_idle = 0;
     bool resizing = false;
 
     lv2_juce_ui(const plugin_metadata_iface *md, LV2UI_Write_Function wf, LV2UI_Controller c, const LV2_Feature *const *features);
+    ~lv2_juce_ui();
     bool create();
+    void read_options(const LV2_Options_Option *options);
+    void update_scale();
     int idle();
     void port_event(uint32_t port, uint32_t size, uint32_t format, const void *buffer);
     int set_size(int width, int height);
-    LV2UI_Widget window() const { return (LV2UI_Widget)gui->getWindowHandle(); }
-    double scale() const { return gui->getPeer() ? gui->getPeer()->getPlatformScaleFactor() : 1.0; }
+    /// Difference between sizes used by JUCE and by the host
+    double platform_scale() const { return window->getPeer() ? window->getPeer()->getPlatformScaleFactor() : 1.0; }
     void send_size();
     /// JUCE wants to know which thread is used for the GUI, and hosts are allowed to change it between calls
     static void enter() { juce::MessageManager::getInstance()->setCurrentThreadAsMessageThread(); }
@@ -97,6 +129,8 @@ struct lv2_juce_ui: public plugin_ctl_iface
     void execute(int) override {}
 };
 
+std::vector<lv2_juce_ui *> lv2_juce_ui::instances;
+
 lv2_juce_ui::lv2_juce_ui(const plugin_metadata_iface *md, LV2UI_Write_Function wf, LV2UI_Controller c, const LV2_Feature *const *features)
 : metadata(md)
 , write_function(wf)
@@ -109,6 +143,7 @@ lv2_juce_ui::lv2_juce_ui(const plugin_metadata_iface *md, LV2UI_Write_Function w
         params.push_back(md->get_param_props(i)->def_value);
 
     LV2_Handle handle = nullptr;
+    const LV2_Options_Option *options = nullptr;
     const LV2_Extension_Data_Feature *data_access = nullptr;
     for (int i = 0; features && features[i]; i++)
     {
@@ -124,7 +159,11 @@ lv2_juce_ui::lv2_juce_ui(const plugin_metadata_iface *md, LV2UI_Write_Function w
             parent = data;
         else if (!strcmp(uri, LV2_UI__resize))
             resize = (const LV2UI_Resize *)data;
+        else if (!strcmp(uri, LV2_OPTIONS__options))
+            options = (const LV2_Options_Option *)data;
     }
+    if (urid_map && options)
+        read_options(options);
     if (handle && data_access && data_access->data_access)
     {
         const LV2_Calf_Descriptor *calf = (const LV2_Calf_Descriptor *)data_access->data_access("http://foltman.com/ns/calf-plugin-instance");
@@ -142,6 +181,27 @@ lv2_juce_ui::lv2_juce_ui(const plugin_metadata_iface *md, LV2UI_Write_Function w
         md->get_configure_vars(names);
         for (const std::string &name : names)
             variables[name] = map(("urn:calf:" + name).c_str());
+    }
+    instances.push_back(this);
+}
+
+lv2_juce_ui::~lv2_juce_ui()
+{
+    instances.erase(std::remove(instances.begin(), instances.end(), this), instances.end());
+    window.reset();
+}
+
+void lv2_juce_ui::read_options(const LV2_Options_Option *options)
+{
+    const uint32_t scale_key = urid_map->map(urid_map->handle, LV2_UI__scaleFactor);
+    const uint32_t float_type = urid_map->map(urid_map->handle, LV2_ATOM__Float);
+    for (; options->key; options++)
+    {
+        if (options->key != scale_key || options->type != float_type || options->size != sizeof(float) || !options->value)
+            continue;
+        const float value = *(const float *)options->value;
+        if (value > 0.f)
+            host_scale = juce::jlimit(0.5f, 4.f, value);
     }
 }
 
@@ -162,25 +222,52 @@ bool lv2_juce_ui::create()
         return false;
     }
 
-    gui->addToDesktop(juce::DesktopWindowOptions{}.withStyleFlags(0).withParentX11Window((uint64_t)(uintptr_t)parent));
-    gui->setVisible(true);
-    gui->on_size_change = [this] { send_size(); };
+    window.reset(new ScaledWindow(*gui));
+    window->addToDesktop(juce::DesktopWindowOptions{}.withStyleFlags(0).withParentX11Window((uint64_t)(uintptr_t)parent));
+    gui->host_scale = juce::roundToInt(100 * (host_scale > 0.f ? host_scale : platform_scale()));
+    update_scale();
+    window->setVisible(true);
+    gui->on_size_change = [this] {
+        window->fit(gui->getWidth(), gui->getHeight());
+        send_size();
+    };
+    gui->on_scale_choice = [](int percent) {
+        Config::save_scale(percent);
+        for (lv2_juce_ui *ui : instances)
+        {
+            if (!ui->window)
+                continue;
+            ui->gui->chosen_scale = percent;
+            ui->update_scale();
+        }
+    };
     send_configures(gui.get());
-    send_size();
     return true;
+}
+
+void lv2_juce_ui::update_scale()
+{
+    const int percent = gui->chosen_scale ? gui->chosen_scale : gui->host_scale;
+    window->scale = percent / 100.f / platform_scale();
+    const Size size = gui->minimum_size();
+    window->fit(size.w, size.h);
+    // in case the size is the same
+    window->resized();
+    gui->scale_changed();
+    send_size();
 }
 
 void lv2_juce_ui::send_size()
 {
     if (resize && !resizing)
-        resize->ui_resize(resize->handle, juce::roundToInt(gui->getWidth() * scale()), juce::roundToInt(gui->getHeight() * scale()));
+        resize->ui_resize(resize->handle, juce::roundToInt(window->getWidth() * platform_scale()), juce::roundToInt(window->getHeight() * platform_scale()));
 }
 
 int lv2_juce_ui::set_size(int width, int height)
 {
     enter();
     const juce::ScopedValueSetter<bool> guard(resizing, true);
-    gui->setSize(juce::roundToInt(width / scale()), juce::roundToInt(height / scale()));
+    window->setSize(juce::roundToInt(width / platform_scale()), juce::roundToInt(height / platform_scale()));
     return 0;
 }
 
@@ -282,7 +369,7 @@ static LV2UI_Handle ui_instantiate(const LV2UI_Descriptor *, const char *plugin_
     std::unique_ptr<lv2_juce_ui> ui(new lv2_juce_ui(md, write_function, controller, features));
     if (!ui->create())
         return nullptr;
-    *widget = ui->window();
+    *widget = (LV2UI_Widget)ui->window->getWindowHandle();
     return ui.release();
 }
 
