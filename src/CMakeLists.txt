@@ -138,57 +138,46 @@ if(USE_LV2)
     endif()
 
     # Create Lv2 install dir
-    install(CODE "execute_process(COMMAND \"${CMAKE_COMMAND}\" -E make_directory \"\$ENV{DESTDIR}${LV2DIR_PROJ}\")"
-            RESULT_VARIABLE calfResult)
-    if(NOT ${calfResult} EQUAL 0)
-        message(FATAL_ERROR "Could not create ${LV2DIR_PROJ}/")
-    endif()
+    install(CODE "file(MAKE_DIRECTORY \"\$ENV{DESTDIR}${LV2DIR_PROJ}\")")
+
     # Create symlinks from Lv2 install dir to libs
-    install(CODE "execute_process( \
-        COMMAND \"${CMAKE_COMMAND}\" -E ${COPY_ACTION} \
-	\"${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}/${PROJECT_NAME}/${LIB_PREFIX}${PROJECT_NAME}${LIB_SUFFIX}\" \
-	\"\$ENV{DESTDIR}${LV2DIR_PROJ}/${PROJECT_NAME}${LIB_SUFFIX}\" \
-        )"
-        RESULT_VARIABLE calfResult
-    )
-    if(NOT ${calfResult} EQUAL 0)
-        message(FATAL_ERROR "Could not create ${LV2DIR_PROJ}/${PROJECT_NAME}${LIB_SUFFIX}")
-    endif()
+    function(calf_link_into_bundle LIB)
+        install(CODE "
+            set(link \"\$ENV{DESTDIR}${LV2DIR_PROJ}/${LIB}${LIB_SUFFIX}\")
+            execute_process(
+                COMMAND \"${CMAKE_COMMAND}\" -E ${COPY_ACTION}
+                    \"${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}/${PROJECT_NAME}/${LIB_PREFIX}${LIB}${LIB_SUFFIX}\"
+                    \"\${link}\"
+                RESULT_VARIABLE result)
+            if(NOT result EQUAL 0)
+                message(FATAL_ERROR \"Could not create \${link}\")
+            endif()")
+    endfunction()
+    calf_link_into_bundle(${PROJECT_NAME})
     if(USE_GUI)
-        install(CODE "execute_process( \
-            COMMAND \"${CMAKE_COMMAND}\" -E ${COPY_ACTION} \
-            \"${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}/${PROJECT_NAME}/${LIB_PREFIX}${PROJECT_NAME}lv2gui${LIB_SUFFIX}\" \
-            \"\$ENV{DESTDIR}${LV2DIR_PROJ}/${PROJECT_NAME}lv2gui${LIB_SUFFIX}\" \
-            )"
-            RESULT_VARIABLE calfResult
-        )
-        if(NOT ${calfResult} EQUAL 0)
-            message(FATAL_ERROR "Could not create ${LV2DIR_PROJ}/${PROJECT_NAME}lv2gui${LIB_SUFFIX}")
-        endif()
+        calf_link_into_bundle(${PROJECT_NAME}lv2gui)
     endif()
 
     # Remove previous .ttl files
-    file(GLOB ttl_files "${LV2DIR_PROJ}/*.ttl")
-    foreach(ttl_file ${ttl_files})
-        file(REMOVE "${ttl_file}")
-    endforeach()
+    install(CODE "
+        file(GLOB ttl_files \"\$ENV{DESTDIR}${LV2DIR_PROJ}/*.ttl\")
+        if(ttl_files)
+            file(REMOVE \${ttl_files})
+        endif()")
 
     # Install new .ttl files
     install(CODE "execute_process(COMMAND \"${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}makerdf\" -m ttl -p \"\$ENV{DESTDIR}${LV2DIR_PROJ}\" -d \"\$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/share/${PROJECT_NAME}/\")")
 
     # Check files with "sordi"
     if(USE_SORDI)
-        file(GLOB ttl_files "${LV2DIR_PROJ}/*.ttl")
-        foreach(ttl_file ${ttl_files})
-            install(
-                CODE "execute_process(COMMAND \"${SORDI}\" -o turtle \"${ttl_file}\")"
-                RESULT_VARIABLE result
-                OUTPUT_VARIABLE nothing
-                )
-            if(NOT ${result} EQUAL 0)
-                message(FATAL_ERROR "Sordi failed for ${ttl_file}")
-            endif()
-        endforeach()
+        install(CODE "
+            file(GLOB ttl_files \"\$ENV{DESTDIR}${LV2DIR_PROJ}/*.ttl\")
+            foreach(ttl_file \${ttl_files})
+                execute_process(COMMAND \"${SORDI}\" -o turtle \"\${ttl_file}\"
+                                RESULT_VARIABLE result OUTPUT_QUIET)
+                if(NOT result EQUAL 0)
+                    message(FATAL_ERROR \"Sordi failed for \${ttl_file}\")
+                endif()
+            endforeach()")
     endif()
 endif()
-
